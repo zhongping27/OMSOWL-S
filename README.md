@@ -1,19 +1,3 @@
-# msowl
-
-`msowl` estimates linear individualized treatment rules from right-censored
-multistate histories. The outcome is cumulative state utility up to a
-specified follow-up horizon `tau`, with state utilities supplied through `w`.
-
-| Method | Function | Treatment probability | Reported value |
-| --- | --- | --- | --- |
-| MSOWL | `msowl()` | Marginal treatment probability | Raw value |
-| OMSOWL | `omsowl()` | Logistic propensity model | Raw value |
-| OMSOWL-s | `omsowl_s()` | Logistic propensity model | Stabilized value |
-
-Raw value is an inverse-probability-weighted estimate accounting for treatment
-assignment and censoring. OMSOWL-s divides the raw estimate by a multistate
-stabilization factor. The same value definition is used for estimation,
-penalty selection, and bootstrap summaries within each method.
 
 ## Installation
 
