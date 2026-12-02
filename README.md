@@ -73,7 +73,6 @@ fit_omsowl <- omsowl(
 fit_omsowl
 fit_omsowl$Value  # Raw value
 ```
-
 ### OMSOWL-s
 
 ```r
