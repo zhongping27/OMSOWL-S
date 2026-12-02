@@ -1,0 +1,25 @@
+Package: msowl
+Type: Package
+Title: Multistate Outcome-Weighted Learning
+Version: 0.2.0
+Authors@R: person("Zhongping", "He", role = c("aut", "cre"),
+    email = "zh8@iu.edu")
+Description: Estimates linear individualized treatment rules from
+    right-censored multistate histories using multistate outcome-weighted
+    learning (MSOWL), observational MSOWL (OMSOWL), and stabilized OMSOWL
+    (OMSOWL-s). Supports input validation, leave-one-out support vector
+    machine tuning with full-sample nuisance weights, prediction, and
+    fixed-rule value evaluation with a subject-level bootstrap.
+License: file LICENSE
+URL: https://github.com/zhongping27/OMSOWL-S
+BugReports: https://github.com/zhongping27/OMSOWL-S/issues
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    stats,
+    survival,
+    utils,
+    WeightSVM
+Roxygen: list(markdown = TRUE)
+NeedsCompilation: no
+RoxygenNote: 7.3.2
