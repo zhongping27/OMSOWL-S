@@ -7,9 +7,9 @@ Authors@R: person("Zhongping", "He", role = c("aut", "cre"),
 Description: Estimates linear individualized treatment rules from
     right-censored multistate histories using multistate outcome-weighted
     learning (MSOWL), observational MSOWL (OMSOWL), and stabilized OMSOWL
-    (OMSOWL-s). Supports input validation, leave-one-out support vector
-    machine tuning with full-sample nuisance weights, prediction, and
-    fixed-rule value evaluation with a subject-level bootstrap.
+    (OMSOWL-s). Provides inverse-probability-weighted and stabilized value
+    estimation, leave-one-out penalty selection, treatment recommendations,
+    and fixed-rule value inference using a subject-level bootstrap.
 License: file LICENSE
 URL: https://github.com/zhongping27/OMSOWL-S
 BugReports: https://github.com/zhongping27/OMSOWL-S/issues
