@@ -6,7 +6,6 @@ install.packages("remotes")
 remotes::install_github("zhongping27/OMSOWL-S")
 library(msowl)
 ```
-
 ## Data
 
 Each row describes one interval of a patient's multistate history.
