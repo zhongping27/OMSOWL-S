@@ -33,40 +33,9 @@ Do not supply \code{method}: it is fixed by the wrapper.}
 An object of class \code{msowl_result}; see \code{\link[=msowl]{msowl()}}.
 }
 \description{
-Fits a linear individualized treatment rule using a logistic propensity
-model. \code{omsowl()} reports raw values; \code{omsowl_s()} reports stabilized
-values. See \code{\link[=msowl]{msowl()}} for model specifications and inference.
-}
-\examples{
-dat <- read.csv(system.file("extdata", "msowl_example.csv", package = "msowl"))
-
-# OMSOWL: raw value
-fit_omsowl <- omsowl(
-  ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-  id = "id", data = dat,
-  w = c(0, 1, 0), tau = 3,
-  aux = ~ Z1 + Z2,
-  state_space = c(1, 2, 3), absorbing_states = 3,
-  censoring_formula = ~ as.factor(a) + Z1 + Z2,
-  lambda = 0.1,
-  SE = FALSE, verbose = FALSE
-)
-fit_omsowl
-fit_omsowl$Value
-
-# OMSOWL-s: stabilized value
-fit_omsowl_s <- omsowl_s(
-  ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-  id = "id", data = dat,
-  w = c(0, 1, 0), tau = 3,
-  aux = ~ Z1 + Z2,
-  state_space = c(1, 2, 3), absorbing_states = 3,
-  censoring_formula = ~ as.factor(a) + Z1 + Z2,
-  lambda = 0.1,
-  SE = FALSE, verbose = FALSE
-)
-fit_omsowl_s
-fit_omsowl_s$Value
+Convenience interfaces to \code{\link[=msowl]{msowl()}} with the method fixed to OMSOWL or
+stabilized OMSOWL (OMSOWL-s). The returned objects and all other arguments
+are identical to those from \code{msowl()}.
 }
 \seealso{
 \code{\link[=msowl]{msowl()}}

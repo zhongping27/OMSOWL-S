@@ -1,4 +1,4 @@
-# Internal numerical helpers for multistate outcome-weighted learning.
+# Internal numerical helpers from msowl_1122.R.
 wsvm_solve <- function(X, A, wR, kernel = "linear", sigma = 0.05, lambda = 1, ...) {
   X <- as.matrix(X)
   n <- nrow(X) # full n: cost = 1/(2 n lambda) matches the (1/n) sum in the objective

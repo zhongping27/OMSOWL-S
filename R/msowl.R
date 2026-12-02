@@ -40,24 +40,32 @@
 #' @param verbose Print progress messages and progress bars.
 #'
 #' @details
-#' All three methods estimate linear treatment rules using a weighted SVM.
-#' MSOWL uses a marginal treatment probability; OMSOWL uses a logistic
-#' propensity model. MSOWL and OMSOWL report the raw inverse-probability-
-#' weighted value. OMSOWL-s reports the stabilized value, obtained by
-#' dividing the raw value by a multistate stabilization factor. At a given
-#' penalty and with the same nuisance models, OMSOWL and OMSOWL-s fit the
-#' same rule. Penalty selection and bootstrap summaries use the value
-#' definition of the selected method.
+#' **Automatic data checks:** Each call checks arguments, complete patient
+#' histories, treatment coding, states, and baseline predictors before fitting
+#' any model. No separate validation call is needed. Checks and design-matrix
+#' construction run once per call and are reused across candidate penalties
+#' and bootstrap samples. Invalid input stops the fit with an error.
 #'
-#' **Tuning:** Leave-one-out tuning refits the SVM after deleting each
-#' patient, using propensity and censoring weights estimated from the full
-#' sample. The penalty maximizing the method-specific value is selected.
+#' The original argument defaults and nested result structure from
+#' `msowl_1122.R` are retained. All exposed fitting functions use linear SVMs.
+#' MSOWL uses a marginal treatment probability; OMSOWL uses a logistic
+#' propensity model. OMSOWL-s uses the same SVM fits as OMSOWL at a given
+#' penalty and changes value estimation and the tuning criterion through
+#' the multistate stabilizer.
+#'
+#' **Tuning:** The current leave-one-out implementation refits the SVM after
+#' deleting each patient, using the propensity and censoring weights
+#' estimated from the full sample. It does not refit nuisance models in
+#' each deletion. The leave-one-out criterion is not an independent test-set
+#' performance estimate, and selecting a penalty by this criterion adds
+#' selection optimism.
 #'
 #' **Bootstrap:** Patients are resampled with replacement, with a new ID for
 #' every sampled copy. Nuisance models are refitted in each resample while
-#' the learned rule and selected penalty are held fixed. Standard errors
-#' therefore describe fixed-rule value estimation. Point estimates evaluate
-#' the rule on the training sample.
+#' the final learned rule and selected penalty are held fixed. The resulting
+#' uncertainty does not cover the complete rule-learning and tuning procedure.
+#' Bootstrap failures are counted and reported. Point estimates are apparent
+#' values on the training sample.
 #'
 #' **Comparisons:** The default censoring formula differs by method. Supply
 #' the same explicit `censoring_formula` to compare methods under a common
@@ -65,18 +73,18 @@
 #' to `ms()`, even when its original column is named `A`.
 #'
 #' All model predictors must be measured at baseline and constant within a
-#' patient. Required inputs and complete patient histories are checked before
-#' fitting. Missing or nonfinite values in required inputs are not allowed.
+#' patient. Missing or nonfinite data are rejected rather than imputed.
+#' Causal interpretation additionally requires appropriate consistency,
+#' exchangeability, positivity, and censoring assumptions; input validation
+#' does not verify those assumptions.
 #'
 #' @return An object of class `msowl_result`, containing:
 #'   * `fit`: the inner `msowl` fit, including `beta_opt`, raw `Value`,
 #'     `Value_stab`, `Denom_stab`, scores, weights, and prediction metadata.
-#'   * `Value`: raw values for MSOWL and OMSOWL; stabilized values for
-#'     OMSOWL-s. With `SE = FALSE`, a named numeric
+#'   * `Value`: apparent rule values. With `SE = FALSE`, a named numeric
 #'     vector; with `SE = TRUE`, a list containing estimates and `n.failed`,
 #'     plus paired differences when `fixed.rules = TRUE`. Full-precision
-#'     bootstrap summaries are stored in the `"raw"` attributes, where
-#'     `"raw"` denotes unrounded precision rather than the value estimator.
+#'     bootstrap summaries are stored in the `"raw"` attributes.
 #'   * `opt.lambda`: selected penalty.
 #'   * `CrossVal`: candidate tuning results, or `NULL` for one penalty.
 #'   * `method`: the selected method name.
@@ -85,18 +93,15 @@
 #'   [predict.msowl_result()]
 #' @examples
 #' dat <- read.csv(system.file("extdata", "msowl_example.csv", package = "msowl"))
-#' fit_msowl <- msowl(
+#' fit <- msowl(
 #'   ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-#'   id = "id", data = dat,
-#'   w = c(0, 1, 0), tau = 3,
-#'   state_space = c(1, 2, 3), absorbing_states = 3,
-#'   censoring_formula = ~ as.factor(a) + Z1 + Z2,
-#'   lambda = 0.1, method = "msowl",
-#'   SE = FALSE, verbose = FALSE
+#'   id = "id", data = dat, aux = ~ Z1 + Z2,
+#'   method = "omsowl-s", lambda = 0.1, SE = FALSE,
+#'   state_space = c(1, 2, 3), absorbing_states = 3
 #' )
-#' fit_msowl
-#' fit_msowl$Value
-#' head(predict(fit_msowl))
+#' fit$opt.lambda
+#' fit$Value
+#' head(predict(fit))
 #' @export
 msowl <- function(formula, id, w = c(0, 1, 0), tau = 3, aux = NULL, data,
                   lambda = 1, jackknife = FALSE, fixed.rules = FALSE,
@@ -195,9 +200,15 @@ msowl <- function(formula, id, w = c(0, 1, 0), tau = 3, aux = NULL, data,
       ratio <- ifelse(is.finite(numerator) & is.finite(denominator) & denominator > 0,
         numerator / denominator, NA_real_
       )
-      if (stabilized) ratio else numerator
+      res <- if (stabilized) ratio else numerator
+      attr(res, "point.values") <- c(
+        Value = unname(numerator[1L]),
+        Value_stab = unname(ratio[1L]), Denom_stab = unname(denominator[1L])
+      )
+      res
     }
     est <- V_d(data, weights = full)
+    point.values <- attr(est, "point.values")
     # Keep apparent estimates with fixed-rule bootstrap SEs; LOO is separate.
     if (!SE) {
       return(est)
@@ -228,7 +239,7 @@ msowl <- function(formula, id, w = c(0, 1, 0), tau = 3, aux = NULL, data,
     if (nfail) warning(nfail, " of ", nboot, " bootstrap samples failed", call. = FALSE)
     if (sum(good) < 2L) warning("Fewer than two valid bootstrap samples; SE and CI are NA", call. = FALSE)
 
-    # Normal limits or complementary log-log delta-method limits.
+    # Normal limits, or the same cloglog delta-method limits as in v3/0702.
     limits <- function(est, SE, lower, upper) {
       out <- cbind(ll = est - qnorm(0.975) * SE, ul = est + qnorm(0.975) * SE)
       if (cloglog) {
@@ -268,6 +279,7 @@ msowl <- function(formula, id, w = c(0, 1, 0), tau = 3, aux = NULL, data,
       attr(res, "raw") <- raw
       res <- list(estimates = res, n.failed = nfail)
     }
+    attr(res, "point.values") <- point.values
     res
   }
 
@@ -360,7 +372,7 @@ msowl <- function(formula, id, w = c(0, 1, 0), tau = 3, aux = NULL, data,
       Denom_stab_jack = D_stab_jack, selected = seq_along(lambda) == selected
     )
   }
-  # Report apparent and leave-one-out values separately.
+  # Keep the familiar v3 result layout. LOO and apparent values are separate.
   Val <- msowl.val(rule = fit)
   res <- list(fit = fit, Value = Val, opt.lambda = lam, CrossVal = CV, method = method)
   if (!is.null(fit$Value_jack)) {

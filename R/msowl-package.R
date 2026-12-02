@@ -1,12 +1,12 @@
 #' Multistate outcome-weighted learning
 #'
 #' Fits linear treatment rules using MSOWL, OMSOWL, or stabilized OMSOWL
-#' (OMSOWL-s) for right-censored multistate outcomes.
+#' (OMSOWL-s). The implementation is packaged from `msowl_1122.R`.
 #'
 #' @details
-#' Use [ms()] to specify the response and [msowl()], [omsowl()], or
-#' [omsowl_s()] to fit a treatment rule. MSOWL and OMSOWL report raw values;
-#' OMSOWL-s reports stabilized values.
+#' Start with [ms()] and [msowl()]; data are checked automatically when fitting.
+#' The [omsowl()]
+#' and [omsowl_s()] functions select the corresponding observational method.
 #' Use [stats::predict()] to obtain treatment recommendations.
 #'
 #' @importFrom stats .getXlevels as.formula binomial coef complete.cases
