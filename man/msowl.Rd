@@ -84,10 +84,12 @@ An object of class \code{msowl_result}, containing:
 \itemize{
 \item \code{fit}: the inner \code{msowl} fit, including \code{beta_opt}, raw \code{Value},
 \code{Value_stab}, \code{Denom_stab}, scores, weights, and prediction metadata.
-\item \code{Value}: apparent rule values. With \code{SE = FALSE}, a named numeric
+\item \code{Value}: raw values for MSOWL and OMSOWL; stabilized values for
+OMSOWL-s. With \code{SE = FALSE}, a named numeric
 vector; with \code{SE = TRUE}, a list containing estimates and \code{n.failed},
 plus paired differences when \code{fixed.rules = TRUE}. Full-precision
-bootstrap summaries are stored in the \code{"raw"} attributes.
+bootstrap summaries are stored in the \code{"raw"} attributes, where
+\code{"raw"} denotes unrounded precision rather than the value estimator.
 \item \code{opt.lambda}: selected penalty.
 \item \code{CrossVal}: candidate tuning results, or \code{NULL} for one penalty.
 \item \code{method}: the selected method name.
@@ -99,32 +101,24 @@ Fits a linear individualized treatment rule using MSOWL, observational
 MSOWL (OMSOWL), or stabilized OMSOWL (OMSOWL-s).
 }
 \details{
-\strong{Automatic data checks:} Each call checks arguments, complete patient
-histories, treatment coding, states, and baseline predictors before fitting
-any model. No separate validation call is needed. Checks and design-matrix
-construction run once per call and are reused across candidate penalties
-and bootstrap samples. Invalid input stops the fit with an error.
-
-The original argument defaults and nested result structure from
-\code{msowl_1122.R} are retained. All exposed fitting functions use linear SVMs.
+All three methods estimate linear treatment rules using a weighted SVM.
 MSOWL uses a marginal treatment probability; OMSOWL uses a logistic
-propensity model. OMSOWL-s uses the same SVM fits as OMSOWL at a given
-penalty and changes value estimation and the tuning criterion through
-the multistate stabilizer.
+propensity model. MSOWL and OMSOWL report the raw inverse-probability-
+weighted value. OMSOWL-s reports the stabilized value, obtained by
+dividing the raw value by a multistate stabilization factor. At a given
+penalty and with the same nuisance models, OMSOWL and OMSOWL-s fit the
+same rule. Penalty selection and bootstrap summaries use the value
+definition of the selected method.
 
-\strong{Tuning:} The current leave-one-out implementation refits the SVM after
-deleting each patient, using the propensity and censoring weights
-estimated from the full sample. It does not refit nuisance models in
-each deletion. The leave-one-out criterion is not an independent test-set
-performance estimate, and selecting a penalty by this criterion adds
-selection optimism.
+\strong{Tuning:} Leave-one-out tuning refits the SVM after deleting each
+patient, using propensity and censoring weights estimated from the full
+sample. The penalty maximizing the method-specific value is selected.
 
 \strong{Bootstrap:} Patients are resampled with replacement, with a new ID for
 every sampled copy. Nuisance models are refitted in each resample while
-the final learned rule and selected penalty are held fixed. The resulting
-uncertainty does not cover the complete rule-learning and tuning procedure.
-Bootstrap failures are counted and reported. Point estimates are apparent
-values on the training sample.
+the learned rule and selected penalty are held fixed. Standard errors
+therefore describe fixed-rule value estimation. Point estimates evaluate
+the rule on the training sample.
 
 \strong{Comparisons:} The default censoring formula differs by method. Supply
 the same explicit \code{censoring_formula} to compare methods under a common
@@ -132,22 +126,23 @@ censoring adjustment. Numeric treatment \code{a} denotes the treatment supplied
 to \code{ms()}, even when its original column is named \code{A}.
 
 All model predictors must be measured at baseline and constant within a
-patient. Missing or nonfinite data are rejected rather than imputed.
-Causal interpretation additionally requires appropriate consistency,
-exchangeability, positivity, and censoring assumptions; input validation
-does not verify those assumptions.
+patient. Required inputs and complete patient histories are checked before
+fitting. Missing or nonfinite values in required inputs are not allowed.
 }
 \examples{
 dat <- read.csv(system.file("extdata", "msowl_example.csv", package = "msowl"))
-fit <- msowl(
+fit_msowl <- msowl(
   ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-  id = "id", data = dat, aux = ~ Z1 + Z2,
-  method = "omsowl-s", lambda = 0.1, SE = FALSE,
-  state_space = c(1, 2, 3), absorbing_states = 3
+  id = "id", data = dat,
+  w = c(0, 1, 0), tau = 3,
+  state_space = c(1, 2, 3), absorbing_states = 3,
+  censoring_formula = ~ as.factor(a) + Z1 + Z2,
+  lambda = 0.1, method = "msowl",
+  SE = FALSE, verbose = FALSE
 )
-fit$opt.lambda
-fit$Value
-head(predict(fit))
+fit_msowl
+fit_msowl$Value
+head(predict(fit_msowl))
 }
 \seealso{
 \code{\link[=omsowl]{omsowl()}}, \code{\link[=omsowl_s]{omsowl_s()}},

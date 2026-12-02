@@ -15,6 +15,7 @@
 Invisibly returns \code{x}.
 }
 \description{
-Shows the selected method, penalty, apparent values, and available
-fixed-rule bootstrap or leave-one-out summaries.
+Shows the selected method, penalty, and raw value for MSOWL or OMSOWL,
+or stabilized value for OMSOWL-s. Also displays fixed-rule bootstrap
+or leave-one-out summaries when available.
 }

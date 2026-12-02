@@ -37,8 +37,9 @@ predict.msowl_result <- function(object, newdata = NULL, type = c("response", "l
 
 #' Print a multistate treatment-rule result
 #'
-#' Shows the selected method, penalty, apparent values, and available
-#' fixed-rule bootstrap or leave-one-out summaries.
+#' Shows the selected method, penalty, and raw value for MSOWL or OMSOWL,
+#' or stabilized value for OMSOWL-s. Also displays fixed-rule bootstrap
+#' or leave-one-out summaries when available.
 #'
 #' @param x An `msowl_result` object.
 #' @param ... Reserved for compatibility with [base::print()].
@@ -49,17 +50,25 @@ print.msowl_result <- function(x, ...) {
     " | lambda = ", x$opt.lambda, "\n",
     sep = ""
   )
-  cat("Apparent values:\n")
+  value_label <- if (x$method == "omsowl-s") "Stabilized value" else "Raw value"
+  cat(value_label, ":\n", sep = "")
+  print_summary <- function(value) {
+    attr(value, "raw") <- NULL
+    print(value)
+  }
   if (is.list(x$Value)) {
-    cat("Bootstrap SEs hold the final rule fixed.\n")
-    print(x$Value[[1L]])
-    if (!is.null(x$Value$differences)) print(x$Value$differences)
-    cat("Failed bootstrap samples:", x$Value$n.failed, "\n")
+    print_summary(x$Value$estimates)
+    if (!is.null(x$Value$differences)) {
+      cat("Value differences:\n")
+      print_summary(x$Value$differences)
+    }
+    cat("SEs and confidence intervals use a fixed-rule bootstrap.\n")
+    if (x$Value$n.failed > 0L) cat("Failed bootstrap samples:", x$Value$n.failed, "\n")
   } else {
     print(x$Value)
   }
   if (!is.null(x$Value_jack)) {
-    cat("LOO point estimate:\n")
+    cat("Leave-one-out ", tolower(value_label), ":\n", sep = "")
     print(x$Value_jack)
   }
   invisible(x)

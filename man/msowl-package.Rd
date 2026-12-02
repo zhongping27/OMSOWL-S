@@ -6,12 +6,12 @@
 \title{Multistate outcome-weighted learning}
 \description{
 Fits linear treatment rules using MSOWL, OMSOWL, or stabilized OMSOWL
-(OMSOWL-s). The implementation is packaged from \code{msowl_1122.R}.
+(OMSOWL-s) for right-censored multistate outcomes.
 }
 \details{
-Start with \code{\link[=ms]{ms()}} and \code{\link[=msowl]{msowl()}}; data are checked automatically when fitting.
-The \code{\link[=omsowl]{omsowl()}}
-and \code{\link[=omsowl_s]{omsowl_s()}} functions select the corresponding observational method.
+Use \code{\link[=ms]{ms()}} to specify the response and \code{\link[=msowl]{msowl()}}, \code{\link[=omsowl]{omsowl()}}, or
+\code{\link[=omsowl_s]{omsowl_s()}} to fit a treatment rule. MSOWL and OMSOWL report raw values;
+OMSOWL-s reports stabilized values.
 Use \code{\link[stats:predict]{stats::predict()}} to obtain treatment recommendations.
 }
 \seealso{

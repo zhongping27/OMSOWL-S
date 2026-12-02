@@ -1,41 +1,53 @@
-# Run after installing the msowl package.
 library(msowl)
 
-# Artificial example data: 60 patients, 120 intervals, three states.
-# This is an interface example, not the manuscript simulation design.
+# Artificial multistate histories: 60 patients, three states.
 dat <- read.csv(system.file("extdata", "msowl_example.csv", package = "msowl"))
 
-# Data are checked automatically before fitting.
-# One penalty and no bootstrap for a fast first run.
-fit <- omsowl_s(
+# MSOWL: raw value
+fit_msowl <- msowl(
   ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-  id = "id", w = c(0, 1, 0), tau = 3, data = dat,
-  aux = ~ Z1 + Z2, lambda = 0.1,
-  censoring_formula = ~ as.factor(a) + Z1 + Z2,
+  id = "id", data = dat,
+  w = c(0, 1, 0), tau = 3,
   state_space = c(1, 2, 3), absorbing_states = 3,
+  censoring_formula = ~ as.factor(a) + Z1 + Z2,
+  lambda = 0.1, method = "msowl",
   SE = FALSE, verbose = FALSE
 )
+print(fit_msowl)
+fit_msowl$Value
 
-fit
-fit$fit$beta_opt
-fit$opt.lambda
-predict(fit)
+# OMSOWL: raw value
+fit_omsowl <- omsowl(
+  ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
+  id = "id", data = dat,
+  w = c(0, 1, 0), tau = 3,
+  aux = ~ Z1 + Z2,
+  state_space = c(1, 2, 3), absorbing_states = 3,
+  censoring_formula = ~ as.factor(a) + Z1 + Z2,
+  lambda = 0.1,
+  SE = FALSE, verbose = FALSE
+)
+print(fit_omsowl)
+fit_omsowl$Value
 
-# Predictions need only baseline covariates, one row per patient.
+# OMSOWL-s: stabilized value
+fit_omsowl_s <- omsowl_s(
+  ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
+  id = "id", data = dat,
+  w = c(0, 1, 0), tau = 3,
+  aux = ~ Z1 + Z2,
+  state_space = c(1, 2, 3), absorbing_states = 3,
+  censoring_formula = ~ as.factor(a) + Z1 + Z2,
+  lambda = 0.1,
+  SE = FALSE, verbose = FALSE
+)
+print(fit_omsowl_s)
+fit_omsowl_s$Value
+
+# Treatment recommendations and decision scores for new patients.
 newdata <- dat[!duplicated(dat$id), c("Z1", "Z2")]
-predict(fit, newdata = newdata)
-predict(fit, newdata = newdata, type = "link")
+predict(fit_omsowl_s, newdata = newdata)
+predict(fit_omsowl_s, newdata = newdata, type = "link")
 
-# Original interface remains available:
-# fit <- msowl(
-#   ms(t1, t2, s1, s2, A) ~ Z1 + Z2,
-#   id = "id", data = dat, aux = ~ Z1 + Z2, method = "omsowl-s",
-#   lambda = c(0.01, 0.1, 1), SE = FALSE,
-#   state_space = c(1, 2, 3), absorbing_states = 3
-# )
-# fit$CrossVal
-# fit$Value_jack
-
-# To compute the fixed-rule bootstrap summaries, set a seed, use SE = TRUE,
-# set nboot (e.g., 100 for a pilot run), and optionally fixed.rules = TRUE.
-# For final inference, choose nboot based on the required Monte Carlo precision.
+fit_omsowl_s$fit$beta_opt
+fit_omsowl_s$opt.lambda

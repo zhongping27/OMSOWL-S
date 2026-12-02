@@ -15,6 +15,7 @@ stopifnot(!"package:survival" %in% search(),
 # Validation is automatic; there is no separate public validator.
 stopifnot(!"validate_msowl_data" %in% getNamespaceExports("msowl"))
 
+marginal <- do.call(msowl, c(args, list(method = "msowl")))
 ordinary <- do.call(omsowl, args)
 stabilized <- do.call(omsowl_s, args)
 direct <- do.call(msowl, c(args, list(method = "omsowl-s")))
@@ -27,6 +28,50 @@ stopifnot(isTRUE(all.equal(ordinary$fit$beta_opt, stabilized$fit$beta_opt)),
   isTRUE(all.equal(direct$Value, stabilized$Value)),
   abs(unname(ordinary$Value[1]) - ordinary$fit$Value) < 1e-10,
   abs(unname(stabilized$Value[1]) - stabilized$fit$Value_stab) < 1e-10)
+
+# Public estimates follow the selected method, including constant-treatment rules.
+check_values <- function(result, fixed.rules = FALSE) {
+  z <- result$fit
+  matched <- matrix(z$A == predict(result), ncol = 1L)
+  if (fixed.rules) matched <- cbind(matched, z$A == 1, z$A == -1)
+  expected <- colMeans(matched * (z$xi / z$pA))
+  if (result$method == "omsowl-s") {
+    expected <- expected / colMeans(matched * (z$B_i / z$pA))
+  }
+  stopifnot(is.null(attr(result$Value, "point.values")))
+  if (is.list(result$Value)) {
+    full_precision <- attr(result$Value$estimates, "raw")
+    observed <- if (is.matrix(full_precision)) full_precision[, "estimate"] else
+      full_precision["estimate"]
+    if (fixed.rules) {
+      contrasts <- attr(result$Value$differences, "raw")[, "estimate"]
+      stopifnot(max(abs(contrasts - (expected[1L] - expected[-1L]))) < 1e-10)
+    }
+  } else {
+    observed <- result$Value
+  }
+  stopifnot(max(abs(observed - expected)) < 1e-10)
+}
+
+# Printing labels the estimator and leaves the stored result unchanged.
+check_print <- function(result) {
+  before <- serialize(result, NULL)
+  output <- capture.output(printed <- withVisible(print(result)))
+  label <- if (result$method == "omsowl-s") "Stabilized value:" else "Raw value:"
+  other <- if (result$method == "omsowl-s") "Raw value:" else "Stabilized value:"
+  stopifnot(any(grepl(label, output, fixed = TRUE)),
+    !any(grepl(other, output, fixed = TRUE)),
+    !any(grepl("point.values|Value_stab|Denom_stab|attr\\(", output)),
+    !printed$visible, identical(printed$value, result),
+    identical(before, serialize(result, NULL)))
+  if (!is.null(result$Value_jack)) {
+    stopifnot(any(grepl(paste("Leave-one-out", tolower(label)), output, fixed = TRUE)))
+  }
+}
+for (result in list(marginal, ordinary, stabilized)) {
+  check_values(result)
+  check_print(result)
+}
 
 # Predict from baseline rows with no outcomes or treatment column.
 baseline <- dat[!duplicated(dat$id), c("Z1", "Z2")]
@@ -124,6 +169,16 @@ cv <- tuned$CrossVal
 expected <- min(cv$lambda[is.finite(cv$Value_stab_jack) &
   cv$Value_stab_jack == max(cv$Value_stab_jack, na.rm = TRUE)])
 stopifnot(tuned$opt.lambda == expected, sum(cv$selected) == 1)
+check_print(tuned)
+for (method in c("msowl", "omsowl")) {
+  raw_tuned <- do.call(msowl, c(tune_args, list(method = method)))
+  cv <- raw_tuned$CrossVal
+  expected <- min(cv$lambda[is.finite(cv$V_jack) & cv$V_jack == max(cv$V_jack, na.rm = TRUE)])
+  stopifnot(raw_tuned$opt.lambda == expected, sum(cv$selected) == 1,
+    abs(unname(raw_tuned$Value_jack) - raw_tuned$fit$Value_jack) < 1e-10)
+  check_values(raw_tuned)
+  check_print(raw_tuned)
+}
 
 # A short bootstrap exercises clustered resampling and the public result shape.
 boot_args <- args
@@ -138,3 +193,11 @@ stopifnot(identical(transform_calls, 60L))
 stopifnot(is.list(boot$Value), nrow(boot$Value$estimates) == 3,
   nrow(boot$Value$differences) == 2, boot$Value$n.failed < 6,
   all(is.finite(attr(boot$Value$estimates, "raw"))))
+check_values(boot, fixed.rules = TRUE)
+check_print(boot)
+for (method in c("msowl", "omsowl")) {
+  set.seed(1122)
+  raw_boot <- do.call(msowl, c(boot_args, list(method = method)))
+  check_values(raw_boot, fixed.rules = TRUE)
+  check_print(raw_boot)
+}
